@@ -79,6 +79,22 @@ h3 { font-size: 20px; margin-bottom: 12px; }
 .cta-inner .eyebrow { color: #b8ded8; }
 .button-light { background: white; color: var(--teal-dark); white-space: nowrap; }
 .button-light:hover { background: #eaf3f0; }
+
+.button-phone {
+  background: white;
+  color: var(--teal-dark);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.button-phone:hover { background: #eaf3f0; }
+.cta-inner .button-phone {
+  background: transparent;
+  color: white;
+  border: 1px solid white;
+}
+.cta-inner .button-phone:hover { background: #ffffff20; }
+.submit-button + .button-phone { margin-top: 12px; }
+
 .site-footer { background: #102330; color: #c6d1d5; padding: 45px 0 30px; }
 .brand-footer { color: white; margin-bottom: 18px; }
 .site-footer p { max-width: 760px; color: #aebdc3; font-size: 12px; }
