@@ -208,7 +208,94 @@ async function sendEnquiryNotification(env, enquiryId, reason, propertyType) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
+async function sendVoiceAgentEnquiry(env, enquiryId, values) {
+  const attemptedAt = new Date().toISOString();
+  let deliveryStatus = "failed";
+  let acceptedAt = null;
+  let lastError = null;
+
+  try {
+    if (!env.VOICE_AGENT_BASE_URL || !env.VOICE_AGENT_API_KEY) {
+      throw new Error("Voice Agent configuration is incomplete.");
+    }
+
+    const baseUrl = env.VOICE_AGENT_BASE_URL.replace(/\/+$/, "");
+
+    const payload = {
+      siteDomain: "spokane-asbestos-testing.com",
+      enquiryId,
+      submittedAt: attemptedAt,
+      customer: {
+        name: values.fullName,
+        email: values.email,
+        phone: values.phone || "",
+        preferredContact: values.preferredContact
+      },
+      property: {
+        zipCode: values.zipCode,
+        type: values.propertyType
+      },
+      enquiry: {
+        reason: values.reason,
+        description: values.description
+      }
+    };
+
+    const response = await fetch(
+      `${baseUrl}/api/website-enquiries`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${env.VOICE_AGENT_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Voice Agent returned HTTP ${response.status}.`);
+    }
+
+    deliveryStatus = "accepted";
+    acceptedAt = new Date().toISOString();
+  } catch (error) {
+    lastError = String(error.message || "Unknown delivery error").slice(0, 500);
+    console.error("Voice Agent enquiry hand-off failed:", lastError);
+  }
+
+  try {
+    await env.ENQUIRIES_DB
+      .prepare(`
+        UPDATE enquiries
+        SET
+          voice_agent_status = ?,
+          voice_agent_attempts = voice_agent_attempts + 1,
+          voice_agent_last_attempt_at = ?,
+          voice_agent_accepted_at = CASE
+            WHEN ? = 'accepted' THEN ?
+            ELSE voice_agent_accepted_at
+          END,
+          voice_agent_last_error = ?
+        WHERE id = ?
+      `)
+      .bind(
+        deliveryStatus,
+        attemptedAt,
+        deliveryStatus,
+        acceptedAt,
+        lastError,
+        enquiryId
+      )
+      .run();
+  } catch (error) {
+    console.error("Voice Agent delivery tracking update failed:", error.message);
+  }
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
   if (!env.ENQUIRIES_DB) {
     return jsonResponse(
       { success: false, message: "The enquiry service is temporarily unavailable." },
@@ -363,6 +450,10 @@ export async function onRequestPost({ request, env }) {
     values.reason,
     values.propertyType
   );
+
+  if (env.VOICE_AGENT_HANDOFF_ENABLED === "true") {
+    context.waitUntil(sendVoiceAgentEnquiry(env, enquiryId, values));
+  }
 
   return jsonResponse({
     success: true,
