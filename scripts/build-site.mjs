@@ -128,11 +128,25 @@ function validate(config, mode) {
 function transformHtml(source, config, mode, filename) {
   let html = source;
 
+  const expectedPhoneCtaMarkers = {
+    "index.html": 2,
+    "concerned-about-a-material.html": 2,
+    "asbestos-testing-before-building-work.html": 2,
+    "help-after-asbestos-material-disturbed.html": 2,
+    "asbestos-testing-managed-properties.html": 2,
+    "request-testing.html": 1
+  };
+
   const requiredCounts = [
     [TEMPLATE_CITY, 1],
     ["BEAUMONT, TEXAS", 1],
     ["PUBLIC_PHONE_LINK", 1]
   ];
+
+  const expectedPhoneCtaCount = expectedPhoneCtaMarkers[filename] || 0;
+  if (count(html, "<!-- PUBLIC_PHONE_CTA -->") !== expectedPhoneCtaCount) {
+    fail(`${filename} must contain exactly ${expectedPhoneCtaCount} public phone CTA markers.`);
+  }
 
   for (const [value, minimum] of requiredCounts) {
     if (count(html, value) < minimum) {
@@ -177,6 +191,12 @@ function transformHtml(source, config, mode, filename) {
     "        <!-- PUBLIC_PHONE_LINK -->\n",
     phoneLink ? `        ${phoneLink}\n` : ""
   );
+
+  const phoneCtaLink = config.showPublicPhone
+    ? `<a class="button button-phone" href="tel:${config.publicPhone}">Call ${config.publicPhone}</a>`
+    : "";
+
+  html = html.replaceAll("<!-- PUBLIC_PHONE_CTA -->", phoneCtaLink);
 
   // Never leave the Beaumont canonical URL in generated output.
   const canonicalPattern = /^\s*<link rel="canonical" href="https:\/\/beaumontasbestostesting\.com\/[^"]*">\s*$/m;
