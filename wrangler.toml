@@ -6,6 +6,8 @@ compatibility_date = "2026-12-07"
 CLOUDFLARE_ACCOUNT_ID = "65dd47c64bb53a48f80acf72f4ce6ce9"
 ENQUIRY_NOTIFICATION_FROM = "notifications@spokane-asbestos-testing.com"
 ENQUIRY_NOTIFICATION_TO = "ssegu2@gmail.com"
+VOICE_AGENT_BASE_URL = "https://rank-and-rent-voice-agent.onrender.com"
+VOICE_AGENT_HANDOFF_ENABLED = "false"
 
 [[env.production.d1_databases]]
 binding = "ENQUIRIES_DB"
